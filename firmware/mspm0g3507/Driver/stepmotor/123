@@ -1,0 +1,89 @@
+/**
+ * @file    stepper.c  DCC-101v1闭环步进电机 UART协议 (数组方式)
+ */
+
+#include "stepper/stepper.h"
+#include "ti_msp_dl_config.h"
+
+/* 16384 = 360° */
+#define UNITS_PER_360  16384
+#define ID  0x01
+
+static void send_buf(const uint8_t *buf, uint8_t len)
+{
+    for (uint8_t i = 0; i < len; i++)
+        DL_UART_transmitDataBlocking(UART_0_INST, buf[i]);
+}
+
+/* 计算校验和: ID+CMD+LEN+DATA各字节求和取低8位 */
+static uint8_t checksum(const uint8_t *pld, uint8_t n)
+{
+    uint16_t s = 0;
+    for (uint8_t i = 0; i < n; i++) s += pld[i];
+    return (uint8_t)(s & 0xFF);
+}
+
+void stepper_init(void)
+{
+    uint8_t d[16] = {0};
+    d[0] = 0xAA; d[1] = 0x55; d[2] = ID;
+    d[3] = 0x16; d[4] = 0x01; /* CMD=0x16 SetDir */
+    d[5] = 0x00;  /* DIR=正向 */
+    d[6] = checksum(&d[2], 4);
+    send_buf(d, 7);
+}
+
+void stepper_rotate_rel(int32_t angle_x100, uint8_t dir)
+{
+    int32_t u = (angle_x100 * UNITS_PER_360) / 36000;
+    uint8_t d[16] = {0};
+    d[0] = 0xAA; d[1] = 0x55; d[2] = ID;
+    d[3] = 0x11; d[4] = 0x05; /* CMD=0x11 Relative */
+    d[5] = dir;
+    d[6] = 0x00; d[7] = 0x00;
+    d[8] = (uint8_t)(u & 0xFF);
+    d[9] = (uint8_t)((u >> 8) & 0xFF);
+    d[10] = checksum(&d[2], 8);
+    send_buf(d, 11);
+}
+
+void stepper_rotate_abs(int32_t angle_x100, uint8_t dir)
+{
+    int32_t u = (angle_x100 * UNITS_PER_360) / 36000;
+    uint8_t d[16] = {0};
+    d[0] = 0xAA; d[1] = 0x55; d[2] = ID;
+    d[3] = 0x13; d[4] = 0x03; /* CMD=0x13 Absolute */
+    d[5] = dir;
+    d[6] = (uint8_t)(u & 0xFF);
+    d[7] = (uint8_t)((u >> 8) & 0xFF);
+    d[8] = checksum(&d[2], 6);
+    send_buf(d, 9);
+}
+
+void stepper_set_origin(void)
+{
+    uint8_t d[16] = {0};
+    d[0] = 0xAA; d[1] = 0x55; d[2] = ID;
+    d[3] = 0x12; d[4] = 0x00; /* CMD=0x12 SetOrigin */
+    d[5] = checksum(&d[2], 3);
+    send_buf(d, 6);
+}
+
+void stepper_set_current(uint8_t current)
+{
+    uint8_t d[16] = {0};
+    d[0] = 0xAA; d[1] = 0x55; d[2] = ID;
+    d[3] = 0x14; d[4] = 0x01; /* CMD=0x14 SetCurrent */
+    d[5] = current;
+    d[6] = checksum(&d[2], 4);
+    send_buf(d, 7);
+}
+
+void stepper_reboot(void)
+{
+    uint8_t d[16] = {0};
+    d[0] = 0xAA; d[1] = 0x55; d[2] = ID;
+    d[3] = 0x17; d[4] = 0x00; /* CMD=0x17 Reboot */
+    d[5] = checksum(&d[2], 3);
+    send_buf(d, 6);
+}

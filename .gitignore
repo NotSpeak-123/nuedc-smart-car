@@ -1,0 +1,32 @@
+# Keil / MDK-ARM build outputs
+Objects/
+Listings/
+*.o
+*.d
+*.crf
+*.dep
+*.lst
+*.lnp
+*.map
+*.axf
+*.hex
+*.bin
+*.elf
+*.build_log.htm
+*.uvguix.*
+JLinkLog.txt
+
+# Python virtual environments and AI/tooling state
+.venv/
+__pycache__/
+*.pyc
+.pi/
+.claude/
+
+# Local IDE settings
+.vscode/
+
+# OS metadata
+Thumbs.db
+Desktop.ini
+.DS_Store
